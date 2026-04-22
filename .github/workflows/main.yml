@@ -4,7 +4,8 @@ name: CI/CD Pipeline
 on:
   push:
     branches: [ main ]
-
+  pull_request:
+    branches: [ main ] 
 jobs:
   # 定义一个作业
   build-and-check:
@@ -23,30 +24,55 @@ jobs:
       - name: Check commit message
         run: |
           echo "========== 开始检查 Commit 信息 =========="
-          
-          # 获取本次 push 涉及的所有 commit
-          # GitHub Actions 中，${{ github.event.before }} 是上一个 commit SHA
-          # ${{ github.event.after }} 是最新 commit SHA
-          COMMITS=$(git log ${{ github.event.before }}..${{ github.event.after }} --format=%s)
-          
-          # 如果没有 commit（比如 force push 等），则检查最新的一个
-          if [ -z "$COMMITS" ]; then
-            COMMITS=$(git log -1 --format=%s)
+
+          # 根据事件类型获取要检查的 commit 范围
+          BEFORE="${{ github.event.before }}"
+          AFTER="${{ github.event.after }}"
+          EVENT_NAME="${{ github.event_name }}"
+
+          echo "事件类型: $EVENT_NAME"
+          echo "BEFORE SHA: $BEFORE"
+          echo "AFTER SHA: $AFTER"
+
+          # 处理 Pull Request 事件
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            # PR 事件：检查 PR 中的所有 commit
+            BASE_SHA="${{ github.event.pull_request.base.sha }}"
+            HEAD_SHA="${{ github.event.pull_request.head.sha }}"
+            echo "检查 PR 中的 commit: $BASE_SHA .. $HEAD_SHA"
+            COMMITS=$(git log --format=%s ${BASE_SHA}..${HEAD_SHA})
+
+          # 处理 Push 事件（且 before 不是全0）
+          elif [[ "$BEFORE" != "0000000000000000000000000000000000000000" ]] && [[ -n "$BEFORE" ]]; then
+            echo "检查 push 中的 commit: $BEFORE .. $AFTER"
+            COMMITS=$(git log --format=%s ${BEFORE}..${AFTER})
+
+          # 处理新分支的第一次 push（before 是全0）
+          else
+            echo "新分支的首次 push 或无法确定范围，检查最新的 commit"
+            COMMITS=$(git log --format=%s -1)
           fi
-          
-          echo "本次提交的 commit 信息："
+
+          echo ""
+          echo "待检查的 commit 信息："
           echo "$COMMITS"
           echo ""
-          
+
+          # 如果没有 commit 信息
+          if [ -z "$COMMITS" ]; then
+            echo "没有找到需要检查的 commit"
+            exit 0
+          fi
+
           # 逐条检查每个 commit
           FAILED=0
           while IFS= read -r msg; do
             if [ -z "$msg" ]; then
               continue
             fi
-            
-            # 检查是否以 "feat:" 或 "fix:" 开头（冒号后面可以有空格）
-            if [[ "$msg" =~ ^feat:[:space:]* ]] || [[ "$msg" =~ ^fix:[:space:]* ]]; then
+
+            # 检查是否以 "feat:" 或 "fix:" 开头
+            if [[ "$msg" == feat:* ]] || [[ "$msg" == fix:* ]]; then
               echo "✅ PASS: $msg"
             else
               echo "❌ FAIL: $msg"
@@ -54,20 +80,16 @@ jobs:
               FAILED=1
             fi
           done <<< "$COMMITS"
-          
+
           # 如果有任何 commit 不符合规范，退出并报错
           if [ $FAILED -eq 1 ]; then
             echo ""
             echo "========== Commit 信息检查失败 =========="
-            echo "请确保所有 commit 信息都以 'feat:' 或 'fix:' 开头"
-            echo "示例：feat: 添加新功能"
-            echo "示例：fix: 修复某个 Bug"
             exit 1
           fi
-          
-          echo "========== Commit 信息检查通过 =========="
 
-      # 步骤3：运行 build.sh 脚本
+          echo "========== Commit 信息检查通过 =========="
+      # 步骤3：运行 cpplint_check.sh 脚本
       - name: Run build script
         run: |
           echo "========== 开始执行编译脚本 =========="
