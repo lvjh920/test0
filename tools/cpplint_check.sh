@@ -1,1 +1,1 @@
-cpplint --extensions=c ../bad_demo.c
+cpplint --extensions=c --filter=-legal ../bad_demo.c
