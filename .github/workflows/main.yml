@@ -4,7 +4,8 @@ name: CI/CD Pipeline
 on:
   push:
     branches: [ main ]
-
+  pull_request:
+    branches: [ main ] 
 jobs:
   # 定义一个作业
   build-and-check:
@@ -27,7 +28,7 @@ jobs:
           # 获取本次 push 涉及的所有 commit
           # GitHub Actions 中，${{ github.event.before }} 是上一个 commit SHA
           # ${{ github.event.after }} 是最新 commit SHA
-          COMMITS=$(git log ${{ github.event.before }}..${{ github.event.after }} --format=%s)
+          COMMITS=$(git log --format=%s ${{ github.event.before }}..${{ github.event.after }})
           
           # 如果没有 commit（比如 force push 等），则检查最新的一个
           if [ -z "$COMMITS" ]; then
