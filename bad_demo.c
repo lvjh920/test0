@@ -11,9 +11,9 @@ void bad_function( int a, int b )   // 函数名应为小写+下划线；参数�
   int  y;  // 多个空格
 
   if(a>0){   // 缺少空格，{ 位置不正确
-    x=a+b;
+    x = a + b;
   } else {
-    x=a-b;   // 运算符两侧缺少空格
+    x = a - b;   // 运算符两侧缺少空格
   }
 
   switch(x){   // 缺少空格
